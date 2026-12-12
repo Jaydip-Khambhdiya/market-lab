@@ -1,0 +1,30 @@
+services:
+  market-lab:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8810"
+    volumes:
+      - marketlab-data:/app/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - market-lab
+    environment:
+      MARKETLAB_DOMAIN: ${MARKETLAB_DOMAIN:?Set MARKETLAB_DOMAIN in .env}
+      MARKETLAB_USER: ${MARKETLAB_USER:?Set MARKETLAB_USER in .env}
+      MARKETLAB_PASSWORD_HASH: ${MARKETLAB_PASSWORD_HASH:?Set MARKETLAB_PASSWORD_HASH in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  marketlab-data:
+  caddy-data:
+  caddy-config:

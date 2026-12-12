@@ -1,0 +1,7 @@
+{$MARKETLAB_DOMAIN} {
+	basic_auth {
+		{$MARKETLAB_USER} {$MARKETLAB_PASSWORD_HASH}
+	}
+
+	reverse_proxy market-lab:8810
+}
