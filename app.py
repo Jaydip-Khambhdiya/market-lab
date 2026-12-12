@@ -30,6 +30,7 @@ from lab import angel as AN
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("MARKETLAB_PORT", "8810"))
+HOST = os.environ.get("MARKETLAB_HOST", "127.0.0.1")
 _C = {}
 
 
@@ -417,11 +418,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _local(self):
         """Settings may be changed only by a page served from this computer (stops other websites from
-        posting to it through your browser)."""
-        host = (self.headers.get("Host") or "").split(":")[0]
+        posting to it through your browser), or by the authenticated reverse proxy."""
+        host_header = self.headers.get("Host") or ""
+        host = host_header.split(":")[0].lower()
         origin = self.headers.get("Origin")
-        ok_host = host in ("localhost", "127.0.0.1")
-        ok_origin = origin is None or urlparse(origin).hostname in ("localhost", "127.0.0.1")
+        local_host = host in ("localhost", "127.0.0.1")
+        trusted_proxy = os.environ.get("MARKETLAB_TRUST_PROXY") == "1" and bool(host_header)
+        ok_host = local_host or trusted_proxy
+        ok_origin = origin is None or urlparse(origin).netloc.lower() == host_header.lower()
         return ok_host and ok_origin and self.headers.get("X-Requested-With") == "marketlab"
 
     def do_POST(self):
@@ -562,4 +566,4 @@ if __name__ == "__main__":
             if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
                 return                      # a browser tab closed or reloaded: nothing to report
             super().handle_error(request, client_address)
-    Server(("127.0.0.1", PORT), Handler).serve_forever()
+    Server((HOST, PORT), Handler).serve_forever()

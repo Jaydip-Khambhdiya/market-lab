@@ -127,6 +127,42 @@ backtest. It takes 10-20 minutes the first time.
 Then open **http://localhost:8810** (it opens by itself). Keep the window running while you use it.
 Refresh the data and backtest any time with `.venv/bin/python -m lab.setup` (Windows: `.venv\Scripts\python -m lab.setup`).
 
+## Private online deployment (VPS)
+
+This Docker Compose setup puts the dashboard behind Caddy's password protection, obtains HTTPS certificates
+for your domain, and keeps Market Lab's data and saved Angel One settings in a persistent Docker volume.
+Do not publish port `8810` directly; only Caddy's ports `80` and `443` should be reachable from the internet.
+
+On an Ubuntu VPS with Docker Compose installed:
+
+1. Point a domain's DNS `A` record to the VPS IP and allow inbound TCP ports `80` and `443`.
+2. Clone this repository, enter its directory, and create the private environment file:
+   ```bash
+   cp .env.example .env
+   ```
+3. Set `MARKETLAB_DOMAIN` and `MARKETLAB_USER` in `.env`. Generate a password hash without putting your password
+   in shell history:
+   ```bash
+   read -rsp 'Password: ' MARKETLAB_PASSWORD; printf '\n'
+   docker run --rm -e MARKETLAB_PASSWORD caddy:2 caddy hash-password --plaintext "$MARKETLAB_PASSWORD"
+   unset MARKETLAB_PASSWORD
+   ```
+   Put the resulting hash in `MARKETLAB_PASSWORD_HASH` in `.env`; keep `.env` private.
+4. Build the image and initialize the persistent price-history data (the first download takes about 10-20 minutes):
+   ```bash
+   docker compose build
+   docker compose run --rm market-lab python -m lab.setup
+   ```
+5. Start the site:
+   ```bash
+   docker compose up -d
+   ```
+
+Open `https://your-domain` and sign in with the username and password you chose. To check startup logs, run
+`docker compose logs -f`. To refresh the historical data later, stop the app, run the `lab.setup` command again,
+then start it with `docker compose up -d`. The `marketlab-data` volume contains personal data and broker settings;
+keep it backed up and do not share it.
+
 ## Data sources
 NSE's public website (index members, quotes, company filings), Yahoo Finance (price history), Google News RSS
 (headlines) and Wikipedia (company summaries), each fetched politely from your own computer for your own use. Optional: Angel One SmartAPI market data with **your own** keys (see Live prices above). Check each source's terms before using the data for anything else.
